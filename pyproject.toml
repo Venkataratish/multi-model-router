@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-model-router"
+version = "0.1.0"
+description = "Rule based router that picks a small, medium or large model per request by task, cost and latency"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+model-router = "model_router.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
