@@ -1,0 +1,22 @@
+[
+  {
+    "label": "Short chat question (fictional sample)",
+    "request": {"text": "What time does the office open on Monday?", "task": "chat", "quality_needed": 3}
+  },
+  {
+    "label": "Pull fields out of a short note (fictional sample)",
+    "request": {"text": "Name: Sam. City: Austin. Plan: Pro. Start date: March 3.", "task": "extraction", "quality_needed": 3}
+  },
+  {
+    "label": "Debug a failing function (fictional sample)",
+    "request": {"text": "This Python function returns None when the list is empty. Find the bug and explain the fix step by step.", "task": "code", "quality_needed": 3, "expected_output_tokens": 800}
+  },
+  {
+    "label": "Hard planning question, quality matters most (fictional sample)",
+    "request": {"text": "Compare three ways to migrate our reporting jobs with no downtime. List risks for each and recommend one.", "task": "reasoning", "quality_needed": 5, "expected_output_tokens": 1200, "cost_budget": 0.2, "latency_budget_ms": 8000}
+  },
+  {
+    "label": "Summarise, but keep it fast and cheap (fictional sample)",
+    "request": {"text": "Summarise this meeting note in three lines: the team agreed to ship on Friday, Priya owns testing, and the budget review moves to next week.", "task": "summarise", "quality_needed": 3, "latency_budget_ms": 1000, "cost_budget": 0.005}
+  }
+]
