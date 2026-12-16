@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Model Router — Live Demo | Venkata Ratish</title>
+<meta name="description" content="Pick the smallest model that fits the task, cost and latency budget. A small public v1 by Venkata Ratish, with sample prices and plain reasons for every pick.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background:#0a0a0c; color:#f2f2f2; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 20px 60px; }
+  .eyebrow { color:#ff7a00; font-weight:700; letter-spacing:.14em; font-size:13px; }
+  h1 { font-size: 42px; margin: 10px 0 8px; line-height:1.1; }
+  .sub { color:#c9c9cf; font-size:17px; line-height:1.55; max-width:640px; }
+  .card { background:#141419; border:1px solid #26262e; border-radius:16px; padding:22px; margin-top:24px; }
+  label { display:block; font-size:13px; font-weight:700; letter-spacing:.06em; color:#ffb066; margin:16px 0 6px; }
+  label:first-child { margin-top:0; }
+  select, textarea, input[type=range] { width:100%; }
+  select, textarea { background:#0f0f13; color:#f2f2f2; border:1px solid #33333d; border-radius:10px; padding:11px 12px; font-size:15px; font-family:inherit; }
+  textarea { min-height:84px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:640px){ .row{grid-template-columns:1fr;} h1{font-size:32px;} }
+  .val { color:#f2f2f2; font-weight:600; }
+  button { margin-top:20px; background:#ff7a00; color:#14100a; border:0; border-radius:999px; padding:13px 26px; font-size:16px; font-weight:800; cursor:pointer; }
+  button:hover { background:#ff8f26; }
+  .pick { font-size:30px; font-weight:800; margin:4px 0 2px; }
+  .pick span { color:#ff7a00; }
+  .meta { color:#c9c9cf; line-height:1.6; }
+  .warn { color:#ffb066; font-weight:700; }
+  ul { margin:10px 0 0; padding-left:20px; color:#e6e6ea; line-height:1.65; }
+  .note { color:#9a9aa3; font-size:14px; line-height:1.6; margin-top:18px; }
+  a { color:#ffb066; }
+  .links { margin-top:26px; display:flex; gap:12px; flex-wrap:wrap; }
+  .links a { background:#fff; color:#0a0a0c; text-decoration:none; font-weight:800; border-radius:999px; padding:11px 20px; font-size:14px; }
+  .links a.ghost { background:transparent; color:#f2f2f2; border:1px solid #44444f; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">LLM TOOLING &bull; PYTHON &bull; LIVE DEMO</div>
+  <h1>Multi-Model Router</h1>
+  <p class="sub">Not every request needs the biggest model. This small router picks the
+  smallest model that fits the task, the quality bar, and my cost and latency budgets.
+  Then it explains the pick in plain words.</p>
+
+  <div class="card">
+    <label for="task">TASK</label>
+    <select id="task">
+      <option value="chat">Chat question</option>
+      <option value="extraction">Extract fields from text</option>
+      <option value="classification">Classify text</option>
+      <option value="summarise" selected>Summarise</option>
+      <option value="code">Code / debugging</option>
+      <option value="reasoning">Hard reasoning / planning</option>
+    </select>
+
+    <label for="text">REQUEST TEXT</label>
+    <textarea id="text">Summarise this meeting note in three lines: the team agreed to ship on Friday, Priya owns testing, and the budget review moves to next week.</textarea>
+
+    <div class="row">
+      <div>
+        <label for="quality">QUALITY NEEDED: <span class="val" id="qualityVal">3</span> / 5</label>
+        <input type="range" id="quality" min="1" max="5" step="1" value="3">
+      </div>
+      <div>
+        <label for="latency">LATENCY BUDGET: <span class="val" id="latencyVal">4000</span> ms</label>
+        <input type="range" id="latency" min="300" max="8000" step="100" value="4000">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="cost">COST BUDGET: $<span class="val" id="costVal">0.050</span></label>
+        <input type="range" id="cost" min="1" max="200" step="1" value="50">
+      </div>
+      <div>
+        <label for="down">MODEL DOWN?</label>
+        <select id="down">
+          <option value="">None, all models up</option>
+          <option value="small-fast">small-fast is down</option>
+          <option value="medium-balanced">medium-balanced is down</option>
+          <option value="large-reasoning">large-reasoning is down</option>
+        </select>
+      </div>
+    </div>
+
+    <button id="routeBtn" type="button">Route this request</button>
+  </div>
+
+  <div class="card" id="result" aria-live="polite"></div>
+
+  <p class="note">Honest scope: this is my public v1. The three model profiles use sample
+  prices and sample latency numbers that I made up to test the rules. They are not real
+  provider prices, and there are no real API calls in this demo. The Python version has
+  14 tests and the same rules.</p>
+
+  <div class="links">
+    <a href="https://github.com/Venkataratish/multi-model-router">SEE THE CODE</a>
+    <a class="ghost" href="https://venkataratish.github.io/">MY PORTFOLIO</a>
+  </div>
+</div>
+
+<script>
+// Same rules as the Python version in src/model_router/router.py
+var MODELS = [
+  { name: "small-fast",      tier: "small",  costPer1k: 0.0004, latency: 600,  context: 32000,  quality: 2 },
+  { name: "medium-balanced", tier: "medium", costPer1k: 0.002,  latency: 1500, context: 128000, quality: 3 },
+  { name: "large-reasoning", tier: "large",  costPer1k: 0.012,  latency: 3500, context: 200000, quality: 5 }
+];
+var HARD = { code: true, reasoning: true };
+var EASY = { extraction: true, classification: true, chat: true };
+
+function route(req) {
+  var reasons = [];
+  var needed = req.quality;
+  if (HARD[req.task] && needed < 4) { needed = 4; reasons.push(req.task + " tasks need quality 4 or more in my rules"); }
+  if (EASY[req.task] && req.text.length < 500 && needed > 2) { needed = 2; reasons.push("short " + req.task + " request, quality 2 is enough"); }
+  if (req.text.length > 20000 && needed < 3) { needed = 3; reasons.push("long input, raised the quality bar to 3"); }
+
+  var totalTokens = Math.max(1, Math.floor(req.text.length / 4)) + 400;
+  var candidates = [];
+  MODELS.forEach(function (m) {
+    if (m.name === req.down) { reasons.push(m.name + " is marked unavailable, skipped"); return; }
+    if (totalTokens > m.context) { reasons.push(m.name + " context is too small for this request"); return; }
+    if (m.quality < needed) return;
+    candidates.push(m);
+  });
+
+  var pick = null, overBudget = false;
+  if (!candidates.length) {
+    var up = MODELS.filter(function (m) { return m.name !== req.down; });
+    pick = up.reduce(function (a, b) { return b.quality > a.quality ? b : a; });
+    reasons.push("no model met the quality bar, using the strongest available");
+  } else {
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i].costPer1k * totalTokens / 1000;
+      if (c <= req.costBudget && candidates[i].latency <= req.latencyBudget) { pick = candidates[i]; break; }
+    }
+    if (pick) {
+      reasons.push(pick.name + " is the cheapest model that fits quality, cost and latency");
+    } else {
+      pick = candidates[0]; overBudget = true;
+      reasons.push("no model fit both budgets, picked the cheapest that meets quality");
+    }
+  }
+
+  var others = MODELS.filter(function (m) { return m.name !== pick.name && m.name !== req.down; });
+  others.sort(function (a, b) { return Math.abs(a.quality - pick.quality) - Math.abs(b.quality - pick.quality); });
+  var fallback = others.length ? others[0].name : "";
+  if (fallback) reasons.push("fallback if " + pick.name + " fails: " + fallback);
+
+  return { pick: pick, reasons: reasons, fallback: fallback, overBudget: overBudget,
+           cost: pick.costPer1k * totalTokens / 1000 };
+}
+
+function show() {
+  var req = {
+    task: document.getElementById("task").value,
+    text: document.getElementById("text").value,
+    quality: parseInt(document.getElementById("quality").value, 10),
+    latencyBudget: parseInt(document.getElementById("latency").value, 10),
+    costBudget: parseInt(document.getElementById("cost").value, 10) / 1000,
+    down: document.getElementById("down").value
+  };
+  var d = route(req);
+  var html = '<div class="eyebrow">ROUTER PICK</div>' +
+    '<div class="pick">' + d.pick.name + ' <span>(' + d.pick.tier + ')</span></div>' +
+    '<div class="meta">Estimated cost $' + d.cost.toFixed(6) +
+    ' &middot; estimated latency ' + d.pick.latency + ' ms' +
+    ' &middot; fallback: ' + (d.fallback || "none") + '</div>';
+  if (d.overBudget) html += '<div class="warn">Heads up: this pick is over one of your budgets. The router flagged it instead of hiding it.</div>';
+  html += "<ul>" + d.reasons.map(function (r) { return "<li>" + r + "</li>"; }).join("") + "</ul>";
+  document.getElementById("result").innerHTML = html;
+}
+
+["quality", "latency", "cost"].forEach(function (id) {
+  document.getElementById(id).addEventListener("input", function () {
+    document.getElementById("qualityVal").textContent = document.getElementById("quality").value;
+    document.getElementById("latencyVal").textContent = document.getElementById("latency").value;
+    document.getElementById("costVal").textContent = (document.getElementById("cost").value / 1000).toFixed(3);
+  });
+});
+document.getElementById("routeBtn").addEventListener("click", show);
+show();
+</script>
+</body>
+</html>
